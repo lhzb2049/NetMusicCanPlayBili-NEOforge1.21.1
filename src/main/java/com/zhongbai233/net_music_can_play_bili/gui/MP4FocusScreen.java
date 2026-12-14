@@ -3,6 +3,7 @@ package com.zhongbai233.net_music_can_play_bili.gui;
 import com.zhongbai233.net_music_can_play_bili.client.MP4BiliLoginOverlay;
 import com.zhongbai233.net_music_can_play_bili.client.MP4Client;
 import com.zhongbai233.net_music_can_play_bili.client.MP4FocusState;
+import com.zhongbai233.net_music_can_play_bili.client.gui.MP4OffscreenMenuLayout;
 import com.zhongbai233.net_music_can_play_bili.item.MP4Item;
 import com.zhongbai233.net_music_can_play_bili.network.MP4EnsureDeviceIdPacket;
 import com.zhongbai233.net_music_can_play_bili.network.MP4PlaybackControlPacket;
@@ -356,6 +357,9 @@ public class MP4FocusScreen extends Screen {
             MP4FocusState.toggleLyrics();
             break;
          case BILI_LOGIN:
+            if (!MP4BiliLoginOverlay.visible()) {
+               MP4FocusState.closeTransientMenus();
+            }
             MP4BiliLoginOverlay.toggle();
             break;
          case SUBTITLE_PRIMARY:
@@ -543,26 +547,26 @@ public class MP4FocusScreen extends Screen {
       private static MP4FocusScreen.MP4TextureHit portraitHit(MP4FocusScreen.TexturePoint p) {
          if (MP4FocusState.qualityMenuOpen()) {
             for (int i = 0; i < MP4FocusState.QUALITIES.length; i++) {
-               if (inside(p, 160, 68 + i * 13, 66, 11)) {
+               if (MP4OffscreenMenuLayout.portraitQualityOption(i).contains(p.x(), p.y())) {
                   return qualityHit(i);
                }
             }
          }
 
          if (MP4FocusState.subtitleMenuOpen()) {
-            if (inside(p, 146, 354, 44, 14)) {
+            if (MP4OffscreenMenuLayout.portraitSubtitleOption(0).contains(p.x(), p.y())) {
                return MP4FocusScreen.MP4TextureHit.SUBTITLE_OFF;
             }
 
-            if (inside(p, 146, 375, 44, 14)) {
+            if (MP4OffscreenMenuLayout.portraitSubtitleOption(1).contains(p.x(), p.y())) {
                return MP4FocusScreen.MP4TextureHit.SUBTITLE_PRIMARY;
             }
 
-            if (inside(p, 146, 396, 44, 14)) {
+            if (MP4OffscreenMenuLayout.portraitSubtitleOption(2).contains(p.x(), p.y())) {
                return MP4FocusScreen.MP4TextureHit.SUBTITLE_SECONDARY;
             }
 
-            if (inside(p, 146, 417, 72, 14)) {
+            if (MP4OffscreenMenuLayout.portraitSubtitleOption(3).contains(p.x(), p.y())) {
                return MP4FocusScreen.MP4TextureHit.SUBTITLE_AI;
             }
          }

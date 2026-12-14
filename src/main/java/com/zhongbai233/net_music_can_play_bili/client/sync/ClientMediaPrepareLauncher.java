@@ -77,9 +77,35 @@ public final class ClientMediaPrepareLauncher {
 
             long startOffsetMillis = policy.startOffsetMillis(payload, current);
             long totalMillis = policy.totalMillis(payload, current);
+            // 源里没有可用音频（例如纯视频本地 MP4，或 B站确认没有音频流）：
+            // 不提交声音，但把「媒体已开始」记上，让 MP4/Pad 的视频解码与进度时间轴照常启动。
+            if (error == null && prepared != null && prepared.audioPresence() == ClientMediaPreparer.AudioPresence.ABSENT) {
+               LOGGER.log(
+                  Level.INFO,
+                  "客户端确认该媒体没有可用音频，跳过声音提交（画面继续）: source={0} session={1} song={2}",
+                  new Object[]{sourceId, payload.sessionId(), payload.songName()}
+               );
+               ClientMediaPlaybackRegistry.put(sourceId, current.withLyrics(null, "", ""));
+               if (loadLyrics) {
+                  loadLyricsAsync(keyFor(payload, sourceId), payload, sourceId, policy);
+               }
+               ClientMediaDemandScheduler.markPlaying(sourceId, payload.sessionId());
+               ClientMediaPlayback.markAudioStarted(sourceId, payload.sessionId(), startOffsetMillis, totalMillis);
+               return;
+            }
+
             SyncedMediaPlaybackLauncher.LaunchResult launch = SyncedMediaPlaybackLauncher.fromPrepared(
                payload.rawUrl(), payload.songName(), prepared, payload.playUrl(), payload.sessionId(), startOffsetMillis, totalMillis, null, sourceId
             );
+            if (launch == null) {
+               LOGGER.log(
+                  Level.WARNING,
+                  "客户端媒体地址无法提交（非 HTTP(S) 且不是可用本地音频），跳过本次播放: source={0} session={1} song={2}",
+                  new Object[]{sourceId, payload.sessionId(), payload.songName()}
+               );
+               ClientMediaDemandScheduler.markLaunchFailed(sourceId, payload.sessionId());
+               return;
+            }
             ClientMediaPlaybackRegistry.put(sourceId, current.withLyrics(null, "", ""));
             if (loadLyrics) {
                loadLyricsAsync(keyFor(payload, sourceId), payload, sourceId, policy);

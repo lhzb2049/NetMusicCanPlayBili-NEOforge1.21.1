@@ -30,6 +30,7 @@ import struct
 import subprocess
 import sys
 import zlib
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -62,6 +63,8 @@ TINY_PNG = os.path.join(SRC_DIR, 'images', 'tiny.png')
 BIG_PNG = os.path.join(SRC_DIR, 'images', 'big.png')
 PHOTO_JPG = os.path.join(SRC_DIR, 'images', 'photo.jpg')
 NOT_IMAGE = os.path.join(SRC_DIR, 'notimage.txt')
+AUDIO_MP3 = os.path.join(SRC_DIR, 'audio', 'local.mp3')
+AUDIO_BLOCKED = os.path.join(BLOCKED, 'blocked.mp3')
 
 
 # ----------------------------------------------------------------- 类路径 / 探针
@@ -253,12 +256,26 @@ def build_sandbox():
     write_file(TRUNC_SRC, main_data[:len(main_data) - 2000])
     write_file(BLOCKED_SRC, main_data)
     facts['jpeg'] = write_images()
+    _write_tiny_mp3(AUDIO_MP3)
+    write_file(AUDIO_BLOCKED, b'not really an mp3, but outside the whitelist anyway')
 
     facts['video_only'] = video_only_facts
     facts['audio_only'] = audio_only_facts
     facts['fragments_expected'] = 2        # 默认 1000ms 目标：60 样本 = 2s → 在样本 31 处切一刀
     facts['fragments_expected_200ms'] = 4  # 200ms 目标：关键帧 1/16/31/46 → 4 段
     return facts
+
+
+def _write_tiny_mp3(path):
+    """20 个合法 MPEG1 Layer III 128kbps/44.1kHz 静音帧：给 NetMusic 内置 LocalFileHandler 真解码用。
+
+    （实测 NetMusic 的 LocalFileHandler 走 InputStream → 自定义 MP3/FLAC/AAC 读取器；
+    JDK 自带的 WAV 读取器只支持 File/URL，喂 InputStream 会 UnsupportedAudioFileException，
+    所以本地音频名单里没有 wav。）
+    """
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    frame = bytes([0xFF, 0xFB, 0x90, 0x00]) + bytes(417 - 4)
+    write_file(path, frame * 20)
 
 
 def artifact_paths(work_dir):
@@ -421,6 +438,9 @@ def rounds(facts):
             ('rgbaorder', None, None),
             ('snapshot', None, None),
         ]),
+        ('Q', 'issue #1：本地音频 file URL → NetMusic 原生 getFinalUrl + LocalFileHandler 解码', {}, [
+            ('localaudio', None, None),
+        ]),
     ]
     if realvideo and os.path.isfile(realvideo):
         table.append(('R', '真实录制文件：%s' % os.path.basename(realvideo), {}, [
@@ -551,6 +571,29 @@ def check_round(cp, tag, desc, props, actions, facts, flip_case, errors):
         elif action[0] == 'snapshot':
             parsed = run_probe(cp, ['snapshot'], props)
             _check_snapshot(round_errors, tag, _flatten(parsed, 'snapshot'), flip_case)
+
+        elif action[0] == 'localaudio':
+            synced_uri = Path(AUDIO_MP3).as_uri() + '#nmb_session=1&nmb_elapsed_ms=5'
+            parsed = run_probe(cp, ['localaudio', SANDBOX, AUDIO_MP3, synced_uri, AUDIO_BLOCKED,
+                                    'https://example.com/a.mp3'], props)
+            lines = _flatten(parsed, 'localaudio')
+            expected = [
+                'localaudio|raw-path|true|true|true',
+                'localaudio|synced-file-uri|true|true|true',
+                'localaudio|blocked|true|false|false',
+                'localaudio|http|false|false|false',
+                'localaudio|url-has-sync|false',
+                'localaudio|url-is-ascii|true',
+                'localaudio|getFinalUrl-present|true',
+                'localaudio|handler-decoded|true',
+                'localaudio|handler-format|MPEG1L3/44100.0Hz',
+                'localaudio|handler-read-bytes|256',
+            ]
+            for want in expected:
+                if want not in lines:
+                    round_errors.append('%s: 本地音频检查缺少 %s；实际=%s' % (tag, want, lines))
+            if flip_case == '%s:localaudio' % tag and 'localaudio|getFinalUrl-present|true' in lines:
+                round_errors.append('%s: 翻转期望用的假失败' % tag)
 
     return round_errors
 

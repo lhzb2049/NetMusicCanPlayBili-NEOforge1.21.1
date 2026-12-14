@@ -81,6 +81,36 @@ RUNS = {
             'log-throttle-repeat': ('false', None, None),
             'log-throttle-changed': ('true', None, None),
             'log-throttle-size': ('true', None, None),
+            # --- issue #1：本地音频分类 + 白名单 + file URL ---
+            'local-audio-mp3': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-flac': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-aac': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-m4a': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-uri': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-sync': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-space': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-missing': ('LOCAL_AUDIO', False, DENY_MISSING),
+            'local-audio-forbidden': ('LOCAL_AUDIO', False, DENY_ROOTS),
+            'local-audio-oversized': ('LOCAL_AUDIO', True, ALLOW),
+            'local-audio-link-escape': ('LOCAL_AUDIO', False, DENY_ROOTS),
+            'audio-resolve-mp3': ('true:true:true:false:false:false', None, None),
+            'audio-resolve-uri': ('true:true:true:false:false:false', None, None),
+            'audio-resolve-sync': ('true:true:true:false:false:false', None, None),
+            'audio-resolve-space': ('true:true:true:false:true:true', None, None),
+            'audio-resolve-forbidden': ('true:false:false:false:false:false', None, None),
+            'audio-resolve-missing': ('true:false:false:false:false:false', None, None),
+            'audio-resolve-http': ('false:false:false:false:false:false', None, None),
+            'audio-resolve-mp4': ('false:false:false:false:false:false', None, None),
+            'layout-subtitle-in-video': ('true', None, None),
+            'layout-quality-in-video': ('true', None, None),
+            'layout-subtitle-options-inside': ('true', None, None),
+            'layout-subtitle-options-disjoint': ('true', None, None),
+            'layout-quality-options-inside': ('true', None, None),
+            'layout-quality-options-disjoint': ('true', None, None),
+            'layout-subtitle-clear-of-text': ('true', None, None),
+            'layout-quality-clear-of-text': ('true', None, None),
+            'layout-panel-bg-opaque': ('true', None, None),
+            'layout-login-scrim-opaque': ('true', None, None),
         },
     },
     'B': {
@@ -99,6 +129,8 @@ RUNS = {
             'local-unc': ('LOCAL_VIDEO', False, DENY_UNC),
             'local-device-name': ('LOCAL_VIDEO', False, DENY_DEVICE),
             'keyword-search': ('UNSUPPORTED', False, NOT_LOCAL),
+            'local-audio-mp3': ('LOCAL_AUDIO', False, DENY_DISABLED),
+            'audio-resolve-mp3': ('true:false:false:false:false:false', None, None),
         },
     },
     'C': {
@@ -122,6 +154,7 @@ RUNS = {
         'expect': {
             'local-abs-video': ('LOCAL_VIDEO', True, ALLOW),
             'oversized': ('LOCAL_VIDEO', False, DENY_SIZE),
+            'local-audio-oversized': ('LOCAL_AUDIO', False, DENY_SIZE),
         },
     },
     'E': {
@@ -140,6 +173,7 @@ RUNS = {
         'expect': {
             'local-abs-video': ('LOCAL_VIDEO', True, ALLOW),
             'local-abs-image': ('LOCAL_IMAGE', True, ALLOW),
+            'local-audio-mp3': ('LOCAL_AUDIO', True, ALLOW),
             'forbidden-root': ('LOCAL_VIDEO', False, DENY_ROOTS),
         },
     },
@@ -180,8 +214,15 @@ def setup_sandbox():
     write_file(os.path.join(SANDBOX, 'images', 'b.png'))
     write_file(os.path.join(SANDBOX, 'outside', 'x.mp4'))
     write_file(os.path.join(SANDBOX, 'big', 'large.mp4'), size=2048)
+    write_file(os.path.join(SANDBOX, 'audio', 'song.mp3'))
+    write_file(os.path.join(SANDBOX, 'audio', 'song.flac'))
+    write_file(os.path.join(SANDBOX, 'audio', 'song.aac'))
+    write_file(os.path.join(SANDBOX, 'audio', 'song.m4a'))
+    write_file(os.path.join(SANDBOX, 'audio', 'two words 中文.mp3'))
+    write_file(os.path.join(SANDBOX, 'big', 'large.mp3'), size=2048)
     write_file(os.path.join(PEER, 'd.mp4'))
     write_file(os.path.join(FORBIDDEN, 'x.mp4'))
+    write_file(os.path.join(FORBIDDEN, 'song.mp3'))
 
     link = os.path.join(SANDBOX, 'videos', 'link')
     if os.path.isdir(link):
@@ -239,7 +280,7 @@ def compare(run_id, actual, flip_case=None, link_ready=True):
     spec = RUNS[run_id]
     failures, skipped, rows = [], [], []
     for case, expect in spec['expect'].items():
-        if case == 'link-escape' and not link_ready:
+        if 'link-escape' in case and not link_ready:
             skipped.append(case)
             continue
         got = actual.get(case)

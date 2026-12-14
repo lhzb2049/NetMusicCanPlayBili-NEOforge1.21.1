@@ -71,7 +71,7 @@ final class LocalMediaProperties {
       return value > 0L ? value : DEFAULT_MAX_BYTES;
    }
 
-   /** 默认根目录：游戏目录 + 用户 Videos / Downloads / Desktop。 */
+   /** 默认根目录：游戏目录 + 用户 Videos / Downloads / Desktop / Music。 */
    static List<String> defaultRootCandidates(String gameDirectory) {
       List<String> out = new ArrayList<>();
       if (gameDirectory != null && !gameDirectory.isBlank()) {
@@ -80,7 +80,7 @@ final class LocalMediaProperties {
 
       String home = System.getProperty("user.home", "");
       if (!home.isBlank()) {
-         for (String sub : Arrays.asList("Videos", "Downloads", "Desktop")) {
+         for (String sub : Arrays.asList("Videos", "Downloads", "Desktop", "Music")) {
             out.add(home + java.io.File.separator + sub);
          }
       }

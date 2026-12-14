@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import com.zhongbai233.net_music_can_play_bili.bili.BiliPlaybackDiagnostics;
 import com.zhongbai233.net_music_can_play_bili.bili.HttpAudioStreamHandler;
 import com.zhongbai233.net_music_can_play_bili.client.diagnostics.ClientMemoryProtection;
+import com.zhongbai233.net_music_can_play_bili.client.media.LocalAudioSources;
 import com.zhongbai233.net_music_can_play_bili.client.media.LocalVideoSources;
 import com.zhongbai233.net_music_can_play_bili.client.media.MediaLogThrottle;
 import com.zhongbai233.net_music_can_play_bili.client.media.MediaSourceClassifier;
@@ -81,6 +82,23 @@ public final class SyncedMediaPlaybackLauncher {
       } else {
          String playUrl = prepared != null ? prepared.playUrl() : fallbackPlayUrl;
          if (!PlayableMediaUrl.isHttp(playUrl)) {
+            // 本地音频（NetMusic 电脑写进唱片的 file: 地址 / 绝对路径）：交给 NetMusic 原生 LocalFileHandler。
+            // 必须先按 MediaSourceClassifier 的白名单校验，且返回去掉 nmb_* 同步参数的干净 file URL。
+            LocalAudioSources.Resolution localAudio = LocalAudioSources.resolveClient(playUrl);
+            if (localAudio.playable()) {
+               return new SyncedMediaPlaybackLauncher.LaunchResult(
+                  localAudio.url(), prepared != null ? prepared.lyricRecord() : null
+               );
+            }
+
+            if (localAudio.handled()) {
+               LOGGER.warn(
+                  "本地音频不可播放（白名单/大小/格式）: song='{}' 原因={} value='{}'",
+                  new Object[]{songName, localAudio.reason(), playUrl}
+               );
+               return null;
+            }
+
             MediaSourceClassifier.Classification source = MediaSourceClassifier.classifyThrottled(
                playUrl, Minecraft.getInstance().gameDirectory.getAbsolutePath()
             );
@@ -124,6 +142,17 @@ public final class SyncedMediaPlaybackLauncher {
       if (!ClientMemoryProtection.allowMediaStart() || launch == null || launch.playUrl() == null || launch.playUrl().isBlank()) {
          return false;
       } else if (!PlayableMediaUrl.isHttp(launch.playUrl())) {
+         LocalAudioSources.Resolution localAudio = LocalAudioSources.resolveClient(launch.playUrl());
+         if (localAudio.playable()) {
+            try {
+               LocalAudioSources.playFile(localAudio.url(), songName, launch.lyricRecord(), soundFactory);
+               return true;
+            } catch (RuntimeException var9) {
+               LOGGER.warn("本地音频立即提交失败: song='{}' value='{}' reason={}", new Object[]{songName, localAudio.url(), var9.toString()});
+               return false;
+            }
+         }
+
          LOGGER.warn("拒绝播放非 HTTP(S) 同步媒体地址: song='{}' value='{}'", songName, launch.playUrl());
          return false;
       } else {

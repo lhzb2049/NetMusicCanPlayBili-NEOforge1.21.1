@@ -98,7 +98,7 @@ public final class MediaSourceClassifier {
       if (kind == SourceKind.LOCAL_OTHER) {
          return new Classification(
             kind, local.toString(), trimmed, false,
-            "本地文件扩展名不在支持列表内（视频 mp4/m4v/mov/m4s；图片 png/jpg/jpeg）"
+            "本地文件扩展名不在支持列表内（视频 mp4/m4v/mov/m4s；图片 png/jpg/jpeg；音频 mp3/flac/aac/m4a）"
          );
       }
 
@@ -152,8 +152,13 @@ public final class MediaSourceClassifier {
       String extension = fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
       if (VIDEO_EXTENSIONS.contains(extension)) {
          return SourceKind.LOCAL_VIDEO;
+      } else if (IMAGE_EXTENSIONS.contains(extension)) {
+         return SourceKind.LOCAL_IMAGE;
       } else {
-         return IMAGE_EXTENSIONS.contains(extension) ? SourceKind.LOCAL_IMAGE : SourceKind.LOCAL_OTHER;
+         return switch (extension) {
+            case "mp3", "flac", "aac", "m4a" -> SourceKind.LOCAL_AUDIO;
+            default -> SourceKind.LOCAL_OTHER;
+         };
       }
    }
 

@@ -1,4 +1,42 @@
 {
+ "com.zhongbai233.net_music_can_play_bili.client.gui.MP4OffscreenMenuLayout": [
+  "f|0019|LANDSCAPE_HEIGHT|I",
+  "f|0019|LANDSCAPE_PLAYLIST|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|LANDSCAPE_QUALITY_MENU|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|LANDSCAPE_SUBTITLE_MENU|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|LANDSCAPE_WIDTH|I",
+  "f|0019|LOGIN_SCRIM_BG|I",
+  "f|0019|PANEL_BG|I",
+  "f|0019|PORTRAIT_HEIGHT|I",
+  "f|0019|PORTRAIT_PLAYLIST|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|PORTRAIT_QUALITY_MENU|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|PORTRAIT_SUBTITLE_MENU|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|PORTRAIT_VIDEO_AREA|Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "f|0019|PORTRAIT_WIDTH|I",
+  "m|0002|<init>|()V",
+  "m|0008|<clinit>|()V",
+  "m|0009|portraitQualityOption|(I)Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;",
+  "m|0009|portraitSubtitleOption|(I)Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;"
+ ],
+ "com.zhongbai233.net_music_can_play_bili.client.gui.MP4OffscreenMenuLayout$Rect": [
+  "f|0012|h|I",
+  "f|0012|w|I",
+  "f|0012|x|I",
+  "f|0012|y|I",
+  "m|0001|<init>|(IIII)V",
+  "m|0001|bottom|()I",
+  "m|0001|contains|(II)Z",
+  "m|0001|h|()I",
+  "m|0001|inside|(Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;)Z",
+  "m|0001|intersects|(Lcom/zhongbai233/net_music_can_play_bili/client/gui/MP4OffscreenMenuLayout$Rect;)Z",
+  "m|0001|right|()I",
+  "m|0001|w|()I",
+  "m|0001|x|()I",
+  "m|0001|y|()I",
+  "m|0011|equals|(Ljava/lang/Object;)Z",
+  "m|0011|hashCode|()I",
+  "m|0011|toString|()Ljava/lang/String;"
+ ],
  "com.zhongbai233.net_music_can_play_bili.client.media.ClientLocalImageFrames": [
   "f|000a|boundLevel|Ljava/lang/Object;",
   "f|001a|FRAMES|Ljava/util/Map;",
@@ -63,6 +101,27 @@
   "f|0010|reason|Ljava/lang/String;",
   "f|0010|width|I",
   "m|0000|<init>|(Lnet/minecraft/resources/ResourceLocation;IILjava/lang/String;)V"
+ ],
+ "com.zhongbai233.net_music_can_play_bili.client.media.LocalAudioSources": [
+  "m|0002|<init>|()V",
+  "m|0009|playFile|(Ljava/lang/String;Ljava/lang/String;Lcom/github/tartaricacid/netmusic/api/lyric/LyricRecord;Ljava/util/function/BiFunction;)V",
+  "m|0009|resolveClient|(Ljava/lang/String;)Lcom/zhongbai233/net_music_can_play_bili/client/media/LocalAudioSources$Resolution;",
+  "m|0009|resolveFor|(Ljava/lang/String;Ljava/lang/String;)Lcom/zhongbai233/net_music_can_play_bili/client/media/LocalAudioSources$Resolution;",
+  "m|100a|lambda$playFile$0|ret:Lnet/minecraft/client/resources/sounds/SoundInstance;"
+ ],
+ "com.zhongbai233.net_music_can_play_bili.client.media.LocalAudioSources$Resolution": [
+  "f|0012|handled|Z",
+  "f|0012|playable|Z",
+  "f|0012|reason|Ljava/lang/String;",
+  "f|0012|url|Ljava/lang/String;",
+  "m|0001|<init>|(ZZLjava/lang/String;Ljava/lang/String;)V",
+  "m|0001|handled|()Z",
+  "m|0001|playable|()Z",
+  "m|0001|reason|()Ljava/lang/String;",
+  "m|0001|url|()Ljava/lang/String;",
+  "m|0011|equals|(Ljava/lang/Object;)Z",
+  "m|0011|hashCode|()I",
+  "m|0011|toString|()Ljava/lang/String;"
  ],
  "com.zhongbai233.net_music_can_play_bili.client.media.LocalImageHeaderProbe": [
   "f|001a|PNG_SIGNATURE|[B",
@@ -367,6 +426,7 @@
  "com.zhongbai233.net_music_can_play_bili.client.media.SourceKind": [
   "f|101a|$VALUES|[Lcom/zhongbai233/net_music_can_play_bili/client/media/SourceKind;",
   "f|4019|HTTP|Lcom/zhongbai233/net_music_can_play_bili/client/media/SourceKind;",
+  "f|4019|LOCAL_AUDIO|Lcom/zhongbai233/net_music_can_play_bili/client/media/SourceKind;",
   "f|4019|LOCAL_IMAGE|Lcom/zhongbai233/net_music_can_play_bili/client/media/SourceKind;",
   "f|4019|LOCAL_OTHER|Lcom/zhongbai233/net_music_can_play_bili/client/media/SourceKind;",
   "f|4019|LOCAL_VIDEO|Lcom/zhongbai233/net_music_can_play_bili/client/media/SourceKind;",

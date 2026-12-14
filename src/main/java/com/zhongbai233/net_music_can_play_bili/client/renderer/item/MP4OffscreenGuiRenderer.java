@@ -8,6 +8,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import com.zhongbai233.net_music_can_play_bili.client.MP4HandheldMediaProfile;
 import com.zhongbai233.net_music_can_play_bili.client.MP4HandheldVideoClient;
+import com.zhongbai233.net_music_can_play_bili.client.gui.MP4OffscreenMenuLayout;
 import com.zhongbai233.net_music_can_play_bili.media.sync.MonotonicMediaClock;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -149,8 +150,10 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
       this.fill(g, 7, 7, WIDTH - 14, HEIGHT - 14, -15263198);
       this.text(g, 28, 27, "NET MUSIC", -4667938, true);
       this.text(g, 194, 27, this.gameTimeLabel(), -4667938, true);
-      this.text(g, 25, 45, "MP4 队列", -7549953, false);
-      this.text(g, 83, 45, view.playing() ? "播放中" : "已暂停", view.playing() ? -9568336 : -15251, false);
+      if (!view.playlistOpen()) {
+         this.text(g, 25, 45, "MP4 队列", -7549953, false);
+         this.text(g, 83, 45, view.playing() ? "播放中" : "已暂停", view.playing() ? -9568336 : -15251, false);
+      }
       this.fill(g, 30, 58, 196, 184, -13946816);
       this.fill(g, 35, 63, 186, 174, -14670284);
       if (view.lyricsEnabled()) {
@@ -304,7 +307,7 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
    }
 
    private void drawPlaylist(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 18, 62, WIDTH - 36, 242, -300936162);
+      this.fill(g, 18, 62, WIDTH - 36, 242, MP4OffscreenMenuLayout.PANEL_BG);
       this.text(g, 35, 78, "播放队列", -7549953, false);
       this.text(g, 150, 81, this.queuePageLabel(view), -7629654, true);
       if (view.queueSize() <= 0) {
@@ -326,7 +329,7 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
    }
 
    private void drawLandscapePlaylist(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 72, 44, 304, 76, -300936162);
+      this.fill(g, 72, 44, 304, 76, MP4OffscreenMenuLayout.PANEL_BG);
       this.text(g, 88, 56, "播放列表 / 视频源", -7549953, false);
 
       for (int i = 0; i < view.landscapeQueueVisibleRows(); i++) {
@@ -344,16 +347,18 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
    }
 
    private void drawQualityMenu(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 150, 46, 86, 132, -300936162);
-      this.text(g, 165, 53, "画质", -7549953, true);
+      MP4OffscreenMenuLayout.Rect menu = MP4OffscreenMenuLayout.PORTRAIT_QUALITY_MENU;
+      this.fill(g, menu.x(), menu.y(), menu.w(), menu.h(), MP4OffscreenMenuLayout.PANEL_BG);
+      this.text(g, menu.x() + 15, menu.y() + 7, "画质", -7549953, true);
 
       for (int i = 0; i < view.qualities().size(); i++) {
-         this.qualityOption(g, view, 160, 68 + i * 13, 66, 11, i);
+         MP4OffscreenMenuLayout.Rect option = MP4OffscreenMenuLayout.portraitQualityOption(i);
+         this.qualityOption(g, view, option.x(), option.y(), option.w(), option.h(), i);
       }
    }
 
    private void drawLandscapeQualityMenu(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 318, 42, 94, 132, -300936162);
+      this.fill(g, 318, 42, 94, 132, MP4OffscreenMenuLayout.PANEL_BG);
       this.text(g, 350, 50, "画质", -7549953, true);
 
       for (int i = 0; i < view.qualities().size(); i++) {
@@ -370,16 +375,21 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
    }
 
    private void drawSubtitleMenu(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 132, 322, 96, 118, -300936162);
-      this.text(g, 145, 328, "字幕设置", -7549953, true);
-      this.subtitleOption(g, 146, 354, 44, 14, "关", !view.lyricsEnabled());
-      this.subtitleOption(g, 146, 375, 44, 14, "主", view.lyricsEnabled() && view.subtitlePrimaryMode());
-      this.subtitleOption(g, 146, 396, 44, 14, "副", view.lyricsEnabled() && !view.subtitlePrimaryMode());
-      this.subtitleOption(g, 146, 417, 72, 14, "AI字幕", view.subtitleAiEnabled());
+      MP4OffscreenMenuLayout.Rect menu = MP4OffscreenMenuLayout.PORTRAIT_SUBTITLE_MENU;
+      this.fill(g, menu.x(), menu.y(), menu.w(), menu.h(), MP4OffscreenMenuLayout.PANEL_BG);
+      this.text(g, menu.x() + 13, menu.y() + 6, "字幕设置", -7549953, true);
+      MP4OffscreenMenuLayout.Rect off = MP4OffscreenMenuLayout.portraitSubtitleOption(0);
+      MP4OffscreenMenuLayout.Rect primary = MP4OffscreenMenuLayout.portraitSubtitleOption(1);
+      MP4OffscreenMenuLayout.Rect secondary = MP4OffscreenMenuLayout.portraitSubtitleOption(2);
+      MP4OffscreenMenuLayout.Rect ai = MP4OffscreenMenuLayout.portraitSubtitleOption(3);
+      this.subtitleOption(g, off.x(), off.y(), off.w(), off.h(), "关", !view.lyricsEnabled());
+      this.subtitleOption(g, primary.x(), primary.y(), primary.w(), primary.h(), "主", view.lyricsEnabled() && view.subtitlePrimaryMode());
+      this.subtitleOption(g, secondary.x(), secondary.y(), secondary.w(), secondary.h(), "副", view.lyricsEnabled() && !view.subtitlePrimaryMode());
+      this.subtitleOption(g, ai.x(), ai.y(), ai.w(), ai.h(), "AI字幕", view.subtitleAiEnabled());
    }
 
    private void drawLandscapeSubtitleMenu(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 232, 48, 108, 114, -300936162);
+      this.fill(g, 232, 48, 108, 114, MP4OffscreenMenuLayout.PANEL_BG);
       this.text(g, 248, 55, "字幕设置", -7549953, true);
       this.subtitleOption(g, 244, 72, 52, 14, "关", !view.lyricsEnabled());
       this.subtitleOption(g, 244, 94, 52, 14, "主", view.lyricsEnabled() && view.subtitlePrimaryMode());
@@ -398,7 +408,7 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
    }
 
    private void drawBiliLoginOverlay(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 7, 7, WIDTH - 14, 398, -872085748);
+      this.fill(g, 7, 7, WIDTH - 14, 398, MP4OffscreenMenuLayout.LOGIN_SCRIM_BG);
       this.fill(g, 28, 76, 200, 260, -300936162);
       this.outline(g, 28, 76, 200, 260, -1720399873);
       this.centeredText(g, WIDTH / 2, 94, "B站账号登录", -1379585, false);
@@ -409,7 +419,7 @@ final class MP4OffscreenGuiRenderer implements AutoCloseable {
    }
 
    private void drawLandscapeBiliLoginOverlay(GuiGraphics g, MP4GuiViewState view) {
-      this.fill(g, 7, 7, 434, 242, -872085748);
+      this.fill(g, 7, 7, 434, 242, MP4OffscreenMenuLayout.LOGIN_SCRIM_BG);
       this.fill(g, 124, 24, 200, 208, -300936162);
       this.outline(g, 124, 24, 200, 208, -1720399873);
       this.centeredText(g, 224, 42, "B站账号登录", -1379585, false);

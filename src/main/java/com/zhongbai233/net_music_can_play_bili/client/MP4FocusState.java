@@ -803,6 +803,13 @@ public final class MP4FocusState {
       showControlsTemporarily();
    }
 
+   /** 打开 B 站登录浮层前收起所有临时菜单（登录浮层是模态的，避免文字互相遮挡）。 */
+   public static void closeTransientMenus() {
+      playlistOpen = false;
+      subtitleMenuOpen = false;
+      qualityMenuOpen = false;
+   }
+
    public static void selectQualityIndex(int index) {
       qualityIndex = Math.max(0, Math.min(QUALITIES.length - 1, index));
       qualityMenuOpen = false;

@@ -1,5 +1,7 @@
 package com.zhongbai233.net_music_can_play_bili.client.media;
 
+import com.github.tartaricacid.netmusic.client.api.implement.LocalFileHandler;
+import com.github.tartaricacid.netmusic.client.audio.MusicPlayManager;
 import com.zhongbai233.net_music_can_play_bili.client.renderer.item.VerifyHandheldRgbaProbe;
 import com.zhongbai233.net_music_can_play_bili.client.renderer.video.VideoBillboardState;
 import com.zhongbai233.net_music_can_play_bili.media.Fmp4ToMp4Converter;
@@ -73,6 +75,7 @@ public final class VerifyLocalVideoProbe {
          case "imagergb" -> imagergb(args);
          case "rgbaorder" -> rgbaorder(args);
          case "snapshot" -> snapshot(args);
+         case "localaudio" -> localaudio(args);
          default -> {
             System.err.println("未知子命令: " + args[0]);
             System.exit(2);
@@ -290,6 +293,54 @@ public final class VerifyLocalVideoProbe {
       System.out.println("route|handled|" + routing.handled());
       System.out.println("route|audioAvailable|" + routing.audioAvailable());
       System.out.println("route|urlHost|" + (routing.url() != null ? hostOf(routing.url()) : "-"));
+   }
+
+   /**
+    * issue #1：本地音频（file: / 绝对路径）→ 干净 file URL → NetMusic 原生 getFinalUrl + LocalFileHandler 解码。
+    * 参数：{@code localaudio <游戏目录> <本地 wav 路径> <带 nmb 同步参数的 file URL> <白名单外 mp3> <HTTP mp3>}。
+    */
+   private static void localaudio(String[] args) throws Exception {
+      String gameDir = args[1];
+      String wavPath = args[2];
+      String syncedFileUrl = args[3];
+      String blocked = args[4];
+      String http = args[5];
+
+      LocalAudioSources.Resolution direct = LocalAudioSources.resolveFor(wavPath, gameDir);
+      emitLocalAudio("localaudio|raw-path", direct);
+      LocalAudioSources.Resolution fromSynced = LocalAudioSources.resolveFor(syncedFileUrl, gameDir);
+      emitLocalAudio("localaudio|synced-file-uri", fromSynced);
+      emitLocalAudio("localaudio|blocked", LocalAudioSources.resolveFor(blocked, gameDir));
+      emitLocalAudio("localaudio|http", LocalAudioSources.resolveFor(http, gameDir));
+
+      if (!fromSynced.playable()) {
+         return;
+      }
+
+      String url = fromSynced.url();
+      System.out.println("localaudio|url-has-sync|" + url.contains("nmb_"));
+      System.out.println("localaudio|url-is-ascii|" + url.chars().allMatch(ch -> ch < 0x80));
+
+      // NetMusic 原生的 MusicPlayManager.getFinalUrl 必须认这个 URL（否则 playMusic 根本不会被调用）
+      java.util.Optional<String> finalUrl = MusicPlayManager.getFinalUrl(url);
+      System.out.println("localaudio|getFinalUrl-present|" + finalUrl.isPresent());
+
+      // 直接喂给 NetMusic 内置的 LocalFileHandler：能打开并拿到 PCM 格式即可证明 file URL 可用
+      try (java.io.InputStream raw = new java.io.FileInputStream(wavPath);
+           javax.sound.sampled.AudioInputStream decoded = new LocalFileHandler().handle(new URL(url))) {
+         System.out.println("localaudio|handler-decoded|true");
+         System.out.println("localaudio|handler-format|" + decoded.getFormat().getEncoding() + "/" + decoded.getFormat().getSampleRate() + "Hz");
+         System.out.println("localaudio|handler-read-bytes|" + decoded.read(new byte[256]));
+      } catch (Exception error) {
+         System.out.println("localaudio|handler-decoded|false|" + error.getClass().getSimpleName() + ": " + error.getMessage());
+      }
+   }
+
+   private static void emitLocalAudio(String id, LocalAudioSources.Resolution resolution) {
+      System.out.println(
+         id + "|" + resolution.handled() + "|" + resolution.playable() + "|"
+            + (resolution.url() != null ? resolution.url().startsWith("file:") : false)
+      );
    }
 
    private static void consumers(String[] args) throws Exception {

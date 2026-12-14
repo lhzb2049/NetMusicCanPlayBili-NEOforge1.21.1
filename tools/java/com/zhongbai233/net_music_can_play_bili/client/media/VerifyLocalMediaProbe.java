@@ -1,5 +1,6 @@
 package com.zhongbai233.net_music_can_play_bili.client.media;
 
+import com.zhongbai233.net_music_can_play_bili.client.gui.MP4OffscreenMenuLayout;
 import java.io.File;
 import java.nio.file.Paths;
 
@@ -49,6 +50,30 @@ public final class VerifyLocalMediaProbe {
       emit("oversized", sandbox + "\\big\\large.mp4", sandbox);
       emit("peer-root", peer + "\\d.mp4", sandbox);
 
+      // --- issue #1：本地音频（mp3/flac/wav/aac/m4a）也走同一套分类与白名单 ---
+      emit("local-audio-mp3", sandbox + "\\audio\\song.mp3", sandbox);
+      emit("local-audio-flac", sandbox + "\\audio\\song.flac", sandbox);
+      emit("local-audio-aac", sandbox + "\\audio\\song.aac", sandbox);
+      emit("local-audio-m4a", sandbox + "\\audio\\song.m4a", sandbox);
+      emit("local-audio-uri", Paths.get(sandbox, "audio", "song.mp3").toUri().toString(), sandbox);
+      emit("local-audio-sync", sandbox + "\\audio\\song.mp3#nmb_session=1&nmb_elapsed_ms=5", sandbox);
+      emit("local-audio-space", sandbox + "\\audio\\two words 中文.mp3", sandbox);
+      emit("local-audio-missing", sandbox + "\\audio\\missing.mp3", sandbox);
+      emit("local-audio-forbidden", forbidden + "\\song.mp3", sandbox);
+      emit("local-audio-oversized", sandbox + "\\big\\large.mp3", sandbox);
+      emit("local-audio-link-escape", sandbox + "\\videos\\link\\song.mp3", sandbox);
+
+      emitAudioResolve("audio-resolve-mp3", sandbox + "\\audio\\song.mp3", sandbox);
+      emitAudioResolve("audio-resolve-uri", Paths.get(sandbox, "audio", "song.mp3").toUri().toString(), sandbox);
+      emitAudioResolve("audio-resolve-sync", sandbox + "\\audio\\song.mp3#nmb_session=1&nmb_elapsed_ms=5", sandbox);
+      emitAudioResolve("audio-resolve-space", sandbox + "\\audio\\two words 中文.mp3", sandbox);
+      emitAudioResolve("audio-resolve-forbidden", forbidden + "\\song.mp3", sandbox);
+      emitAudioResolve("audio-resolve-missing", sandbox + "\\audio\\missing.mp3", sandbox);
+      emitAudioResolve("audio-resolve-http", "https://example.com/a.mp3", sandbox);
+      emitAudioResolve("audio-resolve-mp4", sandbox + "\\videos\\a.mp4", sandbox);
+
+      emitMenuLayout();
+
       // --- 阶段 1：本地图片的纯逻辑缩放（不涉及 Minecraft 类）---
       int[] white = new int[8 * 8];
       java.util.Arrays.fill(white, 0xFFFFFFFF);
@@ -95,6 +120,71 @@ public final class VerifyLocalMediaProbe {
       System.out.println(
          id + "|" + classification.kind() + "|" + classification.allowed() + "|" + classification.reason()
       );
+   }
+
+   /**
+    * issue #1：{@link LocalAudioSources} 把本地音频路径换成干净的 file URL。
+    * 输出 6 个布尔：handled:playable:fileUrl:stillHasSyncToken:encodedSpace:encodedChinese。
+    */
+   private static void emitAudioResolve(String id, String raw, String gameDirectory) {
+      LocalAudioSources.Resolution resolution = LocalAudioSources.resolveFor(raw, gameDirectory);
+      String url = resolution.url() == null ? "" : resolution.url();
+      System.out.println(
+         id + "|" + resolution.handled() + ":" + resolution.playable() + ":" + url.startsWith("file:")
+            + ":" + url.contains("nmb_") + ":" + url.contains("%20") + ":" + url.contains("%E4%B8%AD")
+      );
+   }
+
+   /** issue #1：MP4 离屏 GUI 的浮层布局不变量（绘制与命中测试共用同一套矩形）。 */
+   private static void emitMenuLayout() {
+      MP4OffscreenMenuLayout.Rect video = MP4OffscreenMenuLayout.PORTRAIT_VIDEO_AREA;
+      MP4OffscreenMenuLayout.Rect subtitle = MP4OffscreenMenuLayout.PORTRAIT_SUBTITLE_MENU;
+      MP4OffscreenMenuLayout.Rect quality = MP4OffscreenMenuLayout.PORTRAIT_QUALITY_MENU;
+      System.out.println("layout-subtitle-in-video|" + subtitle.inside(video));
+      System.out.println("layout-quality-in-video|" + quality.inside(video));
+
+      boolean subtitleInside = true;
+      boolean subtitleDisjoint = true;
+      for (int i = 0; i < 4; i++) {
+         MP4OffscreenMenuLayout.Rect a = MP4OffscreenMenuLayout.portraitSubtitleOption(i);
+         subtitleInside &= a.inside(subtitle);
+         for (int j = i + 1; j < 4; j++) {
+            subtitleDisjoint &= !a.intersects(MP4OffscreenMenuLayout.portraitSubtitleOption(j));
+         }
+      }
+      System.out.println("layout-subtitle-options-inside|" + subtitleInside);
+      System.out.println("layout-subtitle-options-disjoint|" + subtitleDisjoint);
+
+      boolean qualityInside = true;
+      boolean qualityDisjoint = true;
+      for (int i = 0; i < 8; i++) {
+         MP4OffscreenMenuLayout.Rect a = MP4OffscreenMenuLayout.portraitQualityOption(i);
+         qualityInside &= a.inside(quality);
+         for (int j = i + 1; j < 8; j++) {
+            qualityDisjoint &= !a.intersects(MP4OffscreenMenuLayout.portraitQualityOption(j));
+         }
+      }
+      System.out.println("layout-quality-options-inside|" + qualityInside);
+      System.out.println("layout-quality-options-disjoint|" + qualityDisjoint);
+
+      // 文字/控件区（竖屏）——菜单不得与这些矩形相交，否则又会盖住按钮或文字。
+      int[][] textAndControls = {
+         {25, 45, 70, 14}, {28, 250, 200, 16}, {28, 268, 200, 16},
+         {28, 290, 200, 12}, {28, 308, 224, 14},
+         {34, 325, 42, 54}, {101, 325, 54, 54}, {180, 325, 42, 54},
+         {26, 386, 224, 14}, {20, 411, 215, 14}
+      };
+      boolean subtitleClear = true;
+      boolean qualityClear = true;
+      for (int[] raw : textAndControls) {
+         MP4OffscreenMenuLayout.Rect r = new MP4OffscreenMenuLayout.Rect(raw[0], raw[1], raw[2], raw[3]);
+         subtitleClear &= !subtitle.intersects(r);
+         qualityClear &= !quality.intersects(r);
+      }
+      System.out.println("layout-subtitle-clear-of-text|" + subtitleClear);
+      System.out.println("layout-quality-clear-of-text|" + qualityClear);
+      System.out.println("layout-panel-bg-opaque|" + ((MP4OffscreenMenuLayout.PANEL_BG >>> 24) == 0xFF));
+      System.out.println("layout-login-scrim-opaque|" + ((MP4OffscreenMenuLayout.LOGIN_SCRIM_BG >>> 24) == 0xFF));
    }
 
    private static String dimsOf(byte[] head) {

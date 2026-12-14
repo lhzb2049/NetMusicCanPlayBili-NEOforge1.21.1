@@ -522,6 +522,9 @@ INTENTIONAL_FIX_DIFFS = {
     # 设备屏 RGBA 打包：原先内联在 uploadPixels 里且红蓝对调，抽成方法并修正后逐条登记
     'com.zhongbai233.net_music_can_play_bili.client.renderer.item.MP4RgbaVideoLayer'
         + ': 多出成员 m|0008|packPixel|(IIII)I',
+    # --- issue #1：MP4 登录浮层打开时收起临时菜单（模态化，避免菜单/登录文字互相遮挡）---
+    'com.zhongbai233.net_music_can_play_bili.client.MP4FocusState'
+        + ': 多出成员 m|0009|closeTransientMenus|()V',
     # 注：ClientLocalImageProjection 是阶段 1 登记的「有意新增类」，它的成员（含新增的 imageSnapshot）
     # 由 tools/new_class_manifest.json 逐条校验，不在这里按类放行。
 }
@@ -567,6 +570,13 @@ INTENTIONAL_FIX_NEW_CLASSES = {
         '阶段 3：本地图片 → RGBA 字节（ImageIO 读头限规模 + LocalImageScaler 缩放，不依赖 Minecraft 类）',
     'com.zhongbai233.net_music_can_play_bili.client.media.ClientLocalImageFrames':
         '阶段 3：本地图片 → 设备屏静态帧（Pad / MP4 物品 / 全息眼镜设备绑定共用，帧序号固定只上传一次）',
+    # --- issue #1：MP4 本地音频播放 + MP4 屏幕文字遮挡修复 ---
+    'com.zhongbai233.net_music_can_play_bili.client.media.LocalAudioSources':
+        'issue #1：本地音频（file: / 盘符绝对路径）→ 去掉 nmb_* 同步参数的 ASCII file URL；'
+        '白名单复用 MediaSourceClassifier / LocalMediaPolicy，交 NetMusic 原生 LocalFileHandler 播放',
+    'com.zhongbai233.net_music_can_play_bili.client.gui.MP4OffscreenMenuLayout':
+        'issue #1：MP4 离屏 GUI 浮层布局（竖屏字幕/画质菜单移入视频区 + 不透明底色），'
+        '绘制与命中测试共用同一套矩形',
 }
 # --- 阶段 0 的接线只改方法体，但新增字符串拼接 → 新增 indy（makeConcatWithConstants）调用点 ---
 # ③d 按「类 → (基线条数, 产物条数)」登记：条数对不上仍然判失败（比按类放行更强）。
