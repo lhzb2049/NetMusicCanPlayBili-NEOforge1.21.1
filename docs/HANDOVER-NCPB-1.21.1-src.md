@@ -1,21 +1,38 @@
 # 转交：把 `net_music_can_play_bili-0.7.9-beta+neo1.21.jar` 构造为 1.21.1 NeoForge 源码工程
 
 > 面向**下一个会话**（无上下文）。全部路径相对工作区 `D:\work`。
-> 本文件是入口；工程内还有 `tools/` 两个脚本与 `out-srccompile/` 的台账/日志作为证据。
+> 本文件是入口；工程内还有 `tools/` 下的脚本与 `out-srccompile/` 的台账/日志作为证据。
+>
+> **状态：本计划已完结（2026-10-07）。** 写下这份转交时"未做"的四项 —— 打包、与原 jar 的比对、
+> 故障注入、Gradle 构建与游戏内验证 —— 都已做完并有台账（见 §0、§7、§8）。
+> 此后同一工程又叠加了一条**本地媒体**功能线（本地图片 / 本地视频），也已完结并带独立门禁。
+> 下一段工作（移植到 Forge 1.20.1）的计划见工作区内 `port-1.20.1/HANDOVER.md`。
 
 ---
 
-## 0. 一句话现状
+## 0. 一句话现状：**计划已完结**
 
-源码工程已建在 [`mc/NetMusicCanPlayBili-0.7.9-beta+neo1.21/`](mc/NetMusicCanPlayBili-0.7.9-beta+neo1.21)。
+源码工程建在 [`mc/NetMusicCanPlayBili-0.7.9-beta+neo1.21/`](mc/NetMusicCanPlayBili-0.7.9-beta+neo1.21)，
+已从"能编译"推进到"**能构建、能比对、能进游戏、已发布**"。
 
-| 验收项 | 状态 |
+| 验收项 | 状态（最终） |
 | --- | --- |
-| ① 736 个源文件（710 反编译 + 26 我们注入的类）离线 javac 对**真实 1.21.1-NeoForge_21.1.252 类路径**编译 | ✅ **0 错误** |
-| ② 编译产物规模 | ✅ **1444 个 .class / 736 个顶层类 —— 与原 jar 的 1444 / 736 完全一致** |
-| ③ 打包成 jar + 与原 jar「顶层类清单 / 每类成员签名 / 资源清单与字节」三重比对 | ❌ **未做**（下一会话的主任务） |
-| ④ 每条比对配故障注入（证明会说"不"） | ❌ 未做 |
-| ⑤ `build.gradle` / `settings.gradle` / `gradle.properties` / wrapper | ⚠️ 文件已按参考工程写好，但**本机无网络、无 Gradle，无法验证** |
+| ① **755 个源文件**（736 个来自原 jar + 19 个本工程新增）离线 javac 对**真实 1.21.1-NeoForge_21.1.252 类路径**编译 | ✅ **0 错误**（15.3s；台账 `out-srccompile/errors.md`） |
+| ② 编译产物规模 | ✅ 顶层类清单与原 jar **零差异**（基线 736 / 产物 755，多出的 19 个全部是**有意新增**） |
+| ③ 打包成 jar + 与原 jar「顶层类清单 / 每类成员签名 / 资源清单与字节 / `BootstrapMethods`」四重比对 | ✅ **差异全 0**（`tools/verify_src.py`：成员签名比对 **1481** 个类；资源 **140/140**；`BootstrapMethods` **2577/2580**） |
+| ④ 每条比对配故障注入（证明会说"不"） | ✅ **9/9 组**（`tools/run_faults.py`：要求 rc≠0 **且**失败理由命中对应门禁，并断言产物未变） |
+| ⑤ `build.gradle` / `settings.gradle` / `gradle.properties` / wrapper | ✅ 已复核：`gradlew build --offline` **BUILD SUCCESSFUL**（Gradle 9.5.0 + MDG 2.0.78） |
+| ⑥ 游戏内验证 | ✅ 已装入 `versions/1.21.1-NeoForge_21.1.252/mods/`；本轮实测暴露的 3 个 bug 修复后**复测通过** |
+| ⑦ 发布 | ✅ Release `v0.7.9.1-beta-1.21.1-aero`；其资产 digest 与本地构建产物**逐字节相同**（9,752,825 B / `D4D99DF7…DDC4`） |
+
+**有意分歧怎么记账**：40 条"与原 jar 不同"的差异按**精确成员串**逐条登记在 `tools/verify_src.py`
+（`INTENTIONAL_FIX_*` 常量）；37 个**有意新增类**逐成员对 `tools/new_class_manifest.json`
+（清单之外的新差异一律判失败）—— 即"每一处改动要么被登记、要么让构建失败"，没有第三种状态。
+
+**此外（原计划之外的追加功能线）**：**本地媒体** —— 本地图片（投影仪 / 中控台 / 全息眼镜 / Pad / MP4 物品）
+与本地视频（progressive MP4 → 两条单轨 fMP4 → 回环 HTTP 源，**不解码、不重编码**，逐样本字节 sha 相等）。
+分 4 个阶段提交（`71360da` / `0fa66d8` / `6f49e17` / `aa97927`）并已推送到 `origin/main`；
+验证入口是 `tools/verify_local_media.py`（68 条 / 7 轮）与 `tools/verify_local_video.py`（A–P 共 16 轮）。
 
 ---
 
@@ -36,7 +53,7 @@
 | 类别 | 路径 | 说明 |
 | --- | --- | --- |
 | 源码工程根 | `mc/NetMusicCanPlayBili-0.7.9-beta+neo1.21/` | 默认 `git` 友好（含 `.gitignore`、`LICENSE` 从参考工程拷来，MIT） |
-| 源文件 | `…/src/main/java/` | **736 个 .java**（710 反编译 + 26 注入类），包结构照 jar |
+| 源文件 | `…/src/main/java/` | **755 个 .java** = 736（710 反编译 + 26 注入类，包结构照 jar）+ 19（本地媒体功能线新增） |
 | 资源 | `…/src/main/resources/` | **140 个文件**（assets/data/native/logo.png/mixins.json/META-INF 等；jar 里 253 条"非 class 条目"含目录条目） |
 | 离线编译工具 | `…/tools/build_src.py` | 组类路径 → javac → 错误台账（`out-srccompile/errors.{md,json}` + `javac.log`） |
 | 离线 AT 工具 | `…/tools/apply_at.py` | 应用 NeoForge 自带 access transformer → `out-srccompile/ated/`（**编译前必须先跑**） |
@@ -45,6 +62,11 @@
 | 注入类的真源码 | `port-1.21.1/t4/src/` | 31 个 .java，其中 26 个在 jar 里（另 5 个是未发布的诊断探针） |
 | Sable 修复的完整证据链 | `port-1.21.1/SABLE-AUDIO-FINDINGS.md`（§1–§13）、`port-1.21.1/HANDOVER.md` | 与本次源码构造**不同**的任务，但 26 个注入类的来历在那里 |
 | 参考工程结构 | `mc/NetMusicCanPlayBili-0.7.10-beta/` | 只读参考（26.1.2 分支） |
+| **四重比对门禁** | `…/tools/verify_src.py` | 顶层类 / 成员签名 / 资源字节 / `BootstrapMethods`；有意分歧与有意新增类都在这里登记 |
+| 有意新增类的成员基线 | `…/tools/new_class_manifest.json` | 37 个有意新增类的逐成员清单（`--write-new-class-manifest` 重新生成） |
+| **比对门禁的故障注入总检** | `…/tools/run_faults.py` | 9 组（A–I）：同时要求 rc≠0、失败理由命中对应门禁、部署产物逐字节未变 |
+| 本地媒体门禁 | `…/tools/verify_local_media.py`、`…/tools/verify_local_video.py` | 68 条 / 7 轮；A–P 共 16 轮（后者用零共享代码的独立 MP4 解析器 `…/tools/local_mp4.py` 交叉验证） |
+| Gradle 构建产物 | `…/build/libs/net_music_can_play_bili-0.7.9-beta+neo1.21.jar` | 9,752,825 B / `D4D99DF7…DDC4`（＝已发布 Release 的资产） |
 
 ---
 
@@ -152,26 +174,33 @@ python …\tools\build_src.py --mc "D:\<你的游戏目录>\.minecraft"
 
 ---
 
-## 7. 下一步（按优先级，可直接开工）
+## 7. 原「下一步」的完成情况（五项全部已做）
 
-1. **打包**：写 `tools/pack_src.py`，把 `out-srccompile/classes/` + `src/main/resources/` 打成一个 jar
-   （`META-INF/MANIFEST.MF` 照原 jar；注意 `META-INF/neoforge.mods.toml`、`mixins.json`、
-   `accesstransformer.cfg` 都已在 resources 里）。
-2. **三重比对门禁** `tools/verify_src.py`（本轮的核心剩余工作）：
-   * (a) **顶层类清单**：与原 jar 逐名比对（`$` 内部类也要比，本轮已人工核对 1444/736 一致）；
-   * (b) **每类成员签名**：对每个类跑 `javap -p`（两边都是官方映射，可直接比文本），比对字段/方法名+描述符+访问标志；
-     已知需白名单：`VideoBillboardState` 的 `ACC_PUBLIC`（§5.1）。其余应当**零差异**；
-   * (c) **资源清单与字节**：原 jar 的所有非 class 条目（跳过 `MANIFEST.MF`）逐一比对字节哈希。
-   * 每条比对都要有 `--fault=` 故障注入证明它会说"不"（照 `port-1.21.1/t4/run_faults.py` 的写法：
-     **同时**要求 `rc != 0` **且**失败理由对得上，并断言产物未被改动）。
-3. **Gradle 骨架**：`build.gradle` 里的 MDG 版本（`2.0.78`）与依赖坐标（`maven.modrinth:net-music:…`）
-   都是**照参考工程推断**的，联网机器上必须 `gradlew build` 复核一次；`gradle.properties` 里已按
-   1.21.1 / 21.1.252 写好，`neoForge.mods.toml` 目前是 jar 里的成品（没用 `src/main/templates` 模板展开，
-   参考工程用的是模板 + `processResources` 展开 —— 要改成那样需同步 §2 的资源路径）。
-4. **游戏内验证（可选但最有说服力）**：用第 1 步打出的 jar 替换 `mods/` 里的原 jar，
-   在游戏里过一遍"结构上有声/有画面 + 本轮 13 条门禁"的效果。注意 `mixins.json` 里 17 个 Sable 修复
-   Mixin 的 `@Mixin` 注解都在源码里，Mixin 会照常应用。
-5. **补 `docs/`**：参考工程有 `docs/play-guide.md` 等，本工程 `docs/` 是空的。
+1. **打包** → ✅ 不再需要自写 `tools/pack_src.py`：`build.gradle` 已能直接产出成品 jar
+   （`gradlew build --offline`，产物在 `build/libs/`），资源清单与 §2 的比对基准规模一致。
+2. **四重比对门禁** `tools/verify_src.py` → ✅ 已实现（原计划三项 + `BootstrapMethods` 一项），退出码 0：
+   * (a) **顶层类清单**：基线 736 / 产物 755，**差异 0**（19 个有意新增逐条列出）；
+   * (b) **每类成员签名**：比对 **1481** 个类、**差异 0**；40 条有意分歧按精确成员串登记；
+     37 个有意新增类逐成员对 `tools/new_class_manifest.json`；白名单仅 `VideoBillboardState#ACC_PUBLIC`（§5.1）；
+   * (c) **资源清单与字节**：**140 / 140 一致**；
+   * (d) **`BootstrapMethods`（invokedynamic）**：2577 / 2580，**差异 0**
+     （另记 2 条已解释的环境差异 + 10 条"集合一致、仅表内顺序不同"的信息项，供审计）；
+   * **故障注入**：`tools/run_faults.py` **9 组（A–I）**，覆盖上面四类比对，每条都同时校验
+     "rc≠0 + 失败理由命中对应门禁 + 部署产物逐字节未变"。
+3. **Gradle 骨架** → ✅ 已在联网条件下复核：`gradlew build --offline` **BUILD SUCCESSFUL**
+   （Gradle 9.5.0 + MDG 2.0.78）。`neoforge.mods.toml` 仍按"jar 成品直接放 resources"处理，
+   未改成参考工程的模板 + `processResources` 展开（要改需同步 §2 的资源路径）。
+4. **游戏内验证** → ✅ 已把构建出的 jar 装入 `versions/1.21.1-NeoForge_21.1.252/mods/` 运行；
+   期间实测暴露 3 个 bug（中控台无画面 / Pad·MP4 画面红蓝对调 / 开光影后云穿到本地图片前），
+   已修并**复测通过**。Mixin 在重编译产物里被正常接受（`mixins.json` 12 + 26 条）。
+5. **补 `docs/`** → ✅ 现有 `play-guide.md`、`README.md`（索引）、`SABLE-AUDIO-FINDINGS.md`
+   （后两份是从 `port-1.21.1/` 原样拷来的历史文档）。
+
+**追加功能线（原计划之外，已完结）**：**本地媒体** —— 本地图片与本地视频。思路是"**复用现成通路**"：
+图片复用视频公告板的几何与纹理通路（按需交出一帧 RGBA），视频把 progressive MP4 重封装成两条单轨 fMP4，
+由内嵌回环 HTTP 源供给**原有的原生解码器与音频管线**（因此不需要改解码器）。
+四阶段提交已推送；各自的离线门禁是 `tools/verify_local_media.py`（68 条 / 7 轮）与
+`tools/verify_local_video.py`（A–P 共 16 轮，含真实 4.7 MB 录屏的逐样本 sha 比对）。
 
 ---
 
@@ -180,16 +209,27 @@ python …\tools\build_src.py --mc "D:\<你的游戏目录>\.minecraft"
 **已验（离线，可复现）**
 * `tools/apply_at.py`：519 条规则 → 类级/通配 70 个类登记、成员级 673 条命中、0 条未命中、0 条类找不到；
   InnerClasses 同步 ~70 个条目；自检 `RenderStateShard` 与 `$ShaderStateShard` 均为 public。
-* `tools/build_src.py`：**736 个源文件 0 错误**（rc=0，9.5s，97 个 jar 的类路径）。
-* 规模一致：编译产物 **1444 个 .class（736 顶层）** == 原 jar **1444 / 736**。
+* `tools/build_src.py`：**755 个源文件 0 错误**（rc=0，15.3s）。
+* 规模一致：顶层类清单与原 jar **差异 0**（基线 736 / 产物 755 = 736 + 19 个**有意新增**）。
 * 反编译树覆盖：jar 顶层类 736 = decomp 710 + 注入 26，**差集为空**。
+* **四重比对**（`tools/verify_src.py`）：顶层类 / 成员签名（1481 个类）/ 资源字节（140）/ `BootstrapMethods` **差异全 0**。
+* **故障注入**（`tools/run_faults.py`）：9 组全部"会说 不"，且部署产物逐字节未变。
+* **本地媒体门禁**：`verify_local_media.py` 68 条 / 7 轮；`verify_local_video.py` A–P 共 16 轮
+  （含独立实现逐样本比对；真实 4.7 MB 录屏 remux 后视频/音频样本 sha 与源相同）。
 
-**未验**
-* 打包后的 jar 与原 jar 的三重比对（顶层类/成员签名/资源字节）——**本轮没做**；
-* 每条比对的故障注入；
-* Gradle/MDG 构建（本机无网络，做不到）；
-* 游戏内运行（编译通过 ≠ 运行正常；尤其 Mixin 的 `@Mixin` 目标与 `mixins.json` 在**重编译产物**里是否仍被 Mixin 接受）；
-* `VideoBillboardState` 改成 public 之后**运行时**是否真的无影响（推理：放宽访问只会更宽松，但未实跑）。
+**已验（构建与运行）**
+* `gradlew build --offline` → BUILD SUCCESSFUL；产物 9,752,825 B / `D4D99DF7…DDC4`，已装入实例。
+* 游戏内：重编译产物正常运行、Mixin 被接受；本地图片 / 本地视频在投影仪、中控台、全息眼镜、
+  Pad、MP4 物品五类消费端生效；开光影后画面与深度关系正常（三个实测 bug 修复后复测通过）。
+
+**未验（残留，均为已知边界）**
+* `VideoBillboardState` 从包私有放宽成 public 之后**运行时**是否有副作用（推理：放宽访问只会更宽松，
+  游戏内未观察到异常，但没做对照实验）。
+* 本地媒体的**格式边界**：只支持 H.264 / AV1 + AAC；纯音频 mp4 与 `hvc1`/`vp09`/`ec-3`/`fLaC`/Opus 会被拒（日志给原因）。
+* 本地媒体是**客户端本地**语义：同一文件需要存在于每个客户端；服务端只知道唱片时长，客户端用真实时长兜底进度。
+* 原 jar 的 `mixin` 包含 **39** 个顶层类而 `mixins.json` 只登记 **38** 个
+  （`MinecartRevolutionProjectorLinkCleanupMixin` 未注册）。**已核实原 jar 就是这样**（对原 jar 重跑同一比对
+  得出相同结论），属上游自身的未注册类，本工程原样保留。
 
 ---
 

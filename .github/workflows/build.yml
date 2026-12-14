@@ -1,0 +1,125 @@
+# 构建 CI：编译这个 1.21.1 / NeoForge 21.1.252 第三方移植工程，并在打 tag 时自动发 Release。
+#
+# 改编自参考工程（NetMusicCanPlayBili-0.7.10-beta，MC 26.1.2 分支）的
+# .github/workflows/build-release.yml 骨架，做了这些适配：
+#   * Java 25 -> 21：本工程 build.gradle 的 toolchain 要求 Java 21
+#   * 删掉全部 native/AV1 相关 job：本工程没有 verify_native_*.py 那套工具，
+#     也没有 native/README.md 里的 v48 硬件清单与自托管 GPU runner
+#   * 触发分支 master/dev -> main
+#   * 刻意不加 paths 过滤：tag 推送也可能被路径过滤误伤而静默跳过
+#   * 产物不做重命名：本工程 build/libs 出的名字就是一直用的名字，
+#     线上 Release 现有附件也是这个名字
+#
+# ⚠️ 本 workflow **不覆盖字节级验收**，而且刻意不覆盖：
+#   tools/verify_src.py（顶层类清单 / 成员签名 / 资源字节 / invokedynamic 调用点）
+#   tools/run_faults.py（6 组故障注入）
+# 需要两样 CI 上拿不到的东西：
+#   1) 9.2 MB 的基线 jar —— 刻意不入库，放在本机仓库之外；
+#   2) 本机游戏实例的真实启动类路径 —— tools/build_src.py 从
+#      versions/<实例>/logs/debug.log 的启动类路径里取。
+# 所以那两道门禁必须在本地跑。CI 只保证「源码能编译出可发布的 jar」。
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build mod jar
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      # gradlew 在索引里已是 100755，但 checkout 后仍显式确认一次，避免
+      # 不同文件系统/归档层把它落地成 644 时出现 "Permission denied"。
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x ./gradlew
+
+      # 首次运行会下载并生成 Minecraft / NeoForge 构件（本机实测约 8 分 43 秒）。
+      - name: Build with Gradle
+        run: ./gradlew build --stacktrace
+
+      - name: Bundle artifact and checksum
+        id: bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          jar_path="$(find build/libs -maxdepth 1 -type f -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          if [[ -z "${jar_path}" ]]; then
+            echo "No built mod jar found under build/libs" >&2
+            exit 1
+          fi
+          cp "${jar_path}" "dist/$(basename "${jar_path}")"
+          ( cd dist && sha256sum ./*.jar > SHA256SUMS.txt )
+          echo "bundled=$(basename "${jar_path}")" >> "$GITHUB_OUTPUT"
+          ls -l dist
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-build
+          path: dist
+
+  release:
+    name: Publish GitHub Release
+    needs: [build]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mod-build
+          path: release-artifacts
+
+      - name: List artifacts
+        shell: bash
+        run: ls -lR release-artifacts
+
+      # 若该 tag 已有 Release，这一步是更新而不是新建（action 幂等）。
+      # prerelease 固定为 true：本移植线的版本号都带 beta。
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 1.21.1 Port ${{ github.ref_name }} (Third-party)
+          prerelease: true
+          body: |
+            ⚠️ 第三方移植版，仅供 1.21.1 使用。
+
+            **前置要求**：必须安装对应 1.21.1 版本的 NetMusic。
+
+            **版权**：原模组「听听B站」由 zhongbai233 开发，遵循 MIT 协议；
+            本仓库是在获得原作者授权后完成的 1.21.1 降级适配，原作者本人不参与本仓库维护。
+
+            **问题反馈**：请提到本仓库的 Issues，请勿打扰原作者。
+
+            源码与构建/验收说明见仓库 README。
+          files: |
+            release-artifacts/*.jar
+            release-artifacts/SHA256SUMS.txt
